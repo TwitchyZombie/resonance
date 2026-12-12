@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Resonance
+Comment=Visualize the audio playing on your computer
+Comment[da]=Visualisér lyden fra din computer
+Comment[ar]=تصوّر الصوت الذي يتم تشغيله على حاسوبك
+Exec=resonance
+Icon=resonance
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=resonance
