@@ -1,6 +1,6 @@
 # Resonance
 
-![Resonance spectrum in demo mode](previews/spectrum.png)
+![Resonance Bloom mode with the Ember palette](previews/bloom.png)
 
 Resonance visualizes the audio playing through your default desktop output on Linux.
 It uses the output monitor provided by PipeWire’s PulseAudio server or PulseAudio.
@@ -17,7 +17,7 @@ Press **Reconnect** after changing outputs if the visualization stays on the old
 | 7 | Terrain |
 | 8 | Bloom |
 
-Use **← / →** to cycle through modes. Press **F** or double-click the visualization
+Use **← / →** to cycle through modes and **P** to switch color palettes. Press **F** or double-click the visualization
 to toggle fullscreen. Press **Esc** to leave fullscreen. **Demo** supplies a silent
 test signal when you want to see the modes without playing anything.
 

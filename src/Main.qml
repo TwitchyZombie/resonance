@@ -18,6 +18,9 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     property int mode: 0
+    property int paletteIndex: 0
+    readonly property var paletteNames: [qsTr("Aurora"), qsTr("Ember"), qsTr("Ultraviolet")]
+    function cyclePalette() { paletteIndex = (paletteIndex + 1) % paletteNames.length }
     readonly property bool full: visibility === Window.FullScreen
     readonly property var modes: [qsTr("Spectrum"), qsTr("Waveform"), qsTr("Orbit"),
         qsTr("Tunnel"), qsTr("Particles"), qsTr("Waterfall"), qsTr("Terrain"), qsTr("Bloom")]
@@ -26,6 +29,7 @@ ApplicationWindow {
 
     Shortcut { sequence: "Left"; onActivated: win.advance(-1) }
     Shortcut { sequence: "Right"; onActivated: win.advance(1) }
+    Shortcut { sequence: "P"; onActivated: win.cyclePalette() }
     Shortcut { sequence: "F"; onActivated: win.toggleFull() }
     Shortcut { sequence: "Escape"; enabled: win.full; onActivated: win.showNormal() }
     Shortcut { sequence: "1"; onActivated: win.mode = 0 }
@@ -51,19 +55,41 @@ ApplicationWindow {
                 visible: !win.full
                 Layout.fillWidth: true
                 spacing: 12
+                Image {
+                    source: "qrc:/resonance.svg"
+                    sourceSize.width: 44
+                    sourceSize.height: 44
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                }
                 ColumnLayout {
                     spacing: 2
                     Label { text: "Resonance"; font.pixelSize: 28; font.weight: Font.DemiBold }
-                    Label {
-                        text: backend.demo ? qsTr("Demo signal") : qsTr("System audio")
-                        opacity: 0.72
-                        font.pixelSize: 13
+                    RowLayout {
+                        spacing: 6
+                        Rectangle {
+                            Layout.preferredWidth: 6
+                            Layout.preferredHeight: 6
+                            radius: 3
+                            color: theme.accent
+                            opacity: 0.35 + 0.65 * Math.min(1, backend.level * 4)
+                        }
+                        Label {
+                            text: backend.demo ? qsTr("Demo signal") : qsTr("System audio")
+                            opacity: 0.72
+                            font.pixelSize: 12
+                        }
                     }
                 }
                 Item { Layout.fillWidth: true }
                 Button {
                     text: backend.demo ? qsTr("Use system audio") : qsTr("Demo")
                     onClicked: backend.demo = !backend.demo
+                }
+                Button {
+                    text: win.paletteNames[win.paletteIndex]
+                    Accessible.name: qsTr("Change color palette")
+                    onClicked: win.cyclePalette()
                 }
                 Button { text: qsTr("Fullscreen"); onClicked: win.toggleFull() }
             }
@@ -84,8 +110,13 @@ ApplicationWindow {
                     anchors.margins: win.full ? 0 : 1
                     property var history: []
                     property real phase: 0
-                    property color accent: theme.accent
-                    onAccentChanged: requestPaint()
+                    readonly property var palettes: [
+                        [Qt.rgba(0.17, 0.98, 0.76, 1), Qt.rgba(0.34, 0.49, 1, 1), Qt.rgba(0.83, 0.44, 1, 1)],
+                        [Qt.rgba(1, 0.33, 0.42, 1), Qt.rgba(1, 0.61, 0.27, 1), Qt.rgba(1, 0.88, 0.55, 1)],
+                        [Qt.rgba(0.39, 0.31, 1, 1), Qt.rgba(0.86, 0.28, 1, 1), Qt.rgba(0.55, 0.82, 1, 1)]
+                    ]
+                    readonly property var colors: palettes[win.paletteIndex]
+                    onColorsChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
 
@@ -105,10 +136,21 @@ ApplicationWindow {
                     }
 
                     function ink(index, opacity) {
-                        const amount = (Math.sin(index * 0.065) + 1) / 2
-                        return Qt.rgba(accent.r * (1 - amount) + 0.24 * amount,
-                                       accent.g * (1 - amount) + 0.70 * amount,
-                                       accent.b * (1 - amount) + 1.0 * amount, opacity)
+                        const point = 1 + Math.sin(index * 0.048 - 1.35)
+                        const segment = point < 1 ? 0 : 1
+                        const mix = point - segment
+                        const from = colors[segment], to = colors[segment + 1]
+                        return Qt.rgba(from.r + (to.r - from.r) * mix,
+                                       from.g + (to.g - from.g) * mix,
+                                       from.b + (to.b - from.b) * mix, opacity)
+                    }
+                    function glowStroke(ctx, index, width, opacity) {
+                        ctx.strokeStyle = ink(index, opacity * 0.13)
+                        ctx.lineWidth = width + 8
+                        ctx.stroke()
+                        ctx.strokeStyle = ink(index, opacity)
+                        ctx.lineWidth = width
+                        ctx.stroke()
                     }
                     function vertex(ctx, index, x, y) {
                         if (index === 0) ctx.moveTo(x, y)
@@ -122,31 +164,49 @@ ApplicationWindow {
                         const spectrum = backend.spectrum, wave = backend.wave, level = backend.level
                         const turn = Math.PI * 2
                         ctx.reset()
-                        const ambient = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(cx, cy))
-                        ambient.addColorStop(0, "#1d213c")
-                        ambient.addColorStop(1, "#090b16")
+                        ctx.fillStyle = "#070914"
+                        ctx.fillRect(0, 0, w, h)
+                        const haloX = cx + Math.sin(phase * 0.22) * w * 0.13
+                        const haloY = cy + Math.cos(phase * 0.18) * h * 0.12
+                        const ambient = ctx.createRadialGradient(haloX, haloY, 0,
+                                                                 haloX, haloY, Math.max(cx, cy))
+                        ambient.addColorStop(0, ink(30, 0.13 + level * 0.24))
+                        ambient.addColorStop(0.5, ink(53, 0.08 + level * 0.05))
+                        ambient.addColorStop(1, ink(53, 0))
                         ctx.fillStyle = ambient
                         ctx.fillRect(0, 0, w, h)
-                        ctx.lineWidth = 1
-                        ctx.strokeStyle = "#252a42"
-                        ctx.beginPath()
-                        for (let i = 1; i < 8; i++) {
-                            const x = w * i / 8, y = h * i / 8
-                            ctx.moveTo(x, 0); ctx.lineTo(x, h)
-                            ctx.moveTo(0, y); ctx.lineTo(w, y)
+                        for (let i = 0; i < 76; i++) {
+                            const x = w * ((i * 137 + 41) % 809) / 809
+                            const y = h * ((i * 97 + 67) % 337) / 337
+                            const flicker = 0.12 + (1 + Math.sin(i * 1.7 + phase * 0.8)) * 0.08
+                            ctx.fillStyle = ink(i, flicker)
+                            ctx.fillRect(x, y, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1)
                         }
-                        ctx.stroke()
 
                         switch (win.mode) {
                         case 0: {
                             const step = w * 0.86 / spectrum.length
+                            const floor = h * 0.78
+                            const wash = ctx.createLinearGradient(0, floor, 0, h)
+                            wash.addColorStop(0, ink(40, 0.16))
+                            wash.addColorStop(1, ink(40, 0))
+                            ctx.fillStyle = wash
+                            ctx.fillRect(w * 0.05, floor, w * 0.90, h - floor)
                             for (let i = 0; i < spectrum.length; i++) {
                                 const value = spectrum[i], x = w * 0.07 + i * step
-                                const bar = 2 + value * h * 0.61, floor = h * 0.78
-                                ctx.fillStyle = ink(i, 0.65 + value * 0.35)
-                                ctx.fillRect(x, floor - bar, step * 0.64, bar)
-                                ctx.fillStyle = ink(i, 0.2)
-                                ctx.fillRect(x, floor + 5, step * 0.64, bar * 0.18)
+                                const bar = 2 + Math.pow(value, 1.32) * h * 0.61
+                                const top = floor - bar
+                                const gradient = ctx.createLinearGradient(0, top, 0, floor)
+                                gradient.addColorStop(0, ink(i, 0.96))
+                                gradient.addColorStop(1, ink(i + 13, 0.24))
+                                ctx.fillStyle = ink(i, value * 0.13)
+                                ctx.fillRect(x - 2, top - 2, step * 0.66 + 4, bar + 2)
+                                ctx.fillStyle = gradient
+                                ctx.fillRect(x, top, step * 0.66, bar)
+                                ctx.fillStyle = Qt.rgba(0.82, 0.93, 1, 0.18 + value * 0.63)
+                                ctx.fillRect(x, top, step * 0.66, Math.min(2, bar))
+                                ctx.fillStyle = ink(i, value * 0.25)
+                                ctx.fillRect(x, floor + 5, step * 0.66, bar * 0.16)
                             }
                             break
                         }
@@ -159,14 +219,21 @@ ApplicationWindow {
                                               + trace * 11 * Math.cos(i * 0.033 + phase)
                                     vertex(ctx, i, x, y)
                                 }
-                                ctx.lineWidth = trace === 0 ? 3 : 1
-                                ctx.strokeStyle = ink(16 + trace * 12, trace === 0 ? 1 : 0.4)
-                                ctx.stroke()
+                                glowStroke(ctx, 16 + trace * 12, trace === 0 ? 2.4 : 1,
+                                           trace === 0 ? 1 : 0.43)
                             }
                             break
                         }
                         case 2: {
                             const base = scale * (0.18 + 0.035 * level)
+                            const disc = ctx.createRadialGradient(cx, cy, base * 0.65, cx, cy, base)
+                            disc.addColorStop(0, ink(32, 0))
+                            disc.addColorStop(1, ink(32, 0.2 + level * 0.25))
+                            ctx.beginPath()
+                            ctx.arc(cx, cy, base, 0, turn)
+                            ctx.fillStyle = disc
+                            ctx.fill()
+                            glowStroke(ctx, 22, 1, 0.6)
                             for (let i = 0; i < 128; i++) {
                                 const a = i * turn / 128 + phase * 0.27
                                 const j = i < 64 ? i : 127 - i
@@ -183,7 +250,7 @@ ApplicationWindow {
                         case 3: {
                             for (let ring = 15; ring >= 0; ring--) {
                                 const depth = (ring + (phase * 0.21) % 1) / 16
-                                const radius = scale * (0.025 + 0.49 * depth * depth)
+                                const radius = scale * (0.025 + 0.40 * depth * depth)
                                 ctx.beginPath()
                                 for (let j = 0; j < 60; j++) {
                                     const a = j * turn / 60 + phase * 0.14 + depth
@@ -192,9 +259,7 @@ ApplicationWindow {
                                     vertex(ctx, j, cx + Math.cos(a) * r * 1.23, cy + Math.sin(a) * r)
                                 }
                                 ctx.closePath()
-                                ctx.strokeStyle = ink(ring * 5, 0.25 + depth * 0.62)
-                                ctx.lineWidth = 1 + level * 2
-                                ctx.stroke()
+                                glowStroke(ctx, ring * 5, 1 + level * 2, 0.25 + depth * 0.62)
                             }
                             break
                         }
@@ -206,9 +271,14 @@ ApplicationWindow {
                                 const r = scale * (0.08 + 0.27 * spread + 0.16 * band)
                                 const x = cx + Math.cos(a) * r * (1 + 0.4 * spread)
                                 const y = cy + Math.sin(a) * r
-                                ctx.fillStyle = ink(i, 0.34 + band * 0.66)
+                                const size = 1 + 4 * band
+                                ctx.fillStyle = ink(i, band * 0.17)
                                 ctx.beginPath()
-                                ctx.arc(x, y, 1 + 4 * band, 0, turn)
+                                ctx.arc(x, y, size * 2.7, 0, turn)
+                                ctx.fill()
+                                ctx.fillStyle = ink(i, 0.28 + band * 0.72)
+                                ctx.beginPath()
+                                ctx.arc(x, y, size, 0, turn)
                                 ctx.fill()
                             }
                             break
@@ -220,7 +290,7 @@ ApplicationWindow {
                                 for (let i = 0; i < slice.length; i++) {
                                     const value = slice[i]
                                     if (value < 0.02) continue
-                                    ctx.fillStyle = ink(i, value * value * (1 - age / 125))
+                                    ctx.fillStyle = ink(i, Math.pow(value, 1.4) * (1 - age / 100))
                                     ctx.fillRect(w * 0.07 + i * cellW, h * 0.09 + age * cellH,
                                                  cellW + 0.5, cellH + 0.5)
                                 }
@@ -237,9 +307,7 @@ ApplicationWindow {
                                     const x = cx + span * (i / 63 - 0.5)
                                     vertex(ctx, i, x, base - data[i] * h * (0.24 - depth * 0.11))
                                 }
-                                ctx.lineWidth = 1.6
-                                ctx.strokeStyle = ink(row * 5, 0.88 - depth * 0.47)
-                                ctx.stroke()
+                                glowStroke(ctx, row * 5, 1.4, 0.88 - depth * 0.47)
                             }
                             break
                         }
@@ -255,9 +323,9 @@ ApplicationWindow {
                                     vertex(ctx, i, cx + Math.cos(a) * r, cy + Math.sin(a) * r)
                                 }
                                 ctx.closePath()
-                                ctx.strokeStyle = ink(layer * 12, 0.9 - layer * 0.063)
-                                ctx.lineWidth = 2
-                                ctx.stroke()
+                                ctx.fillStyle = ink(layer * 12, 0.025 + level * 0.06)
+                                ctx.fill()
+                                glowStroke(ctx, layer * 12, 1.7, 0.9 - layer * 0.063)
                             }
                             break
                         }
@@ -306,10 +374,24 @@ ApplicationWindow {
                     text: qsTr("Reconnect")
                     onClicked: backend.connectAudio()
                 }
-                ProgressBar {
+                RowLayout {
+                    Layout.preferredWidth: 112
+                    Layout.maximumWidth: 112
+                    spacing: 3
+                    Accessible.role: Accessible.ProgressBar
                     Accessible.name: qsTr("Audio level")
-                    Layout.preferredWidth: 100
-                    value: backend.level
+                    Repeater {
+                        model: 12
+                        Rectangle {
+                            required property int index
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 6 + index
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 2
+                            color: backend.level * 13 > index ? theme.accent : theme.foreground
+                            opacity: backend.level * 13 > index ? 0.72 + index / 45 : 0.12
+                        }
+                    }
                 }
             }
         }

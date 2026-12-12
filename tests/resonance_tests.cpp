@@ -416,6 +416,11 @@ private slots:
         }
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(picker->property("currentIndex").toInt(), 0);
+        for (int palette : {1, 2, 0}) {
+            QTest::keyClick(window, Qt::Key_P);
+            QCOMPARE(window->property("paletteIndex").toInt(), palette);
+            QVERIFY(!window->grabWindow().isNull());
+        }
         QTest::keyClick(window, Qt::Key_F);
         QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
         QTest::keyClick(window, Qt::Key_Escape);
