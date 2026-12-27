@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.twitchyzombie.resonance",
+  "name": "Resonance",
+  "version": "1.0.0",
+  "author": "TwitchyZombie",
+  "license": "MIT",
+  "description": "Launch a desktop audio visualizer with 15 reactive scenes or right-click for a silent demo. Requires building the included Qt app.",
+  "homepage": "https://github.com/TwitchyZombie/resonance",
+  "repository": "https://github.com/TwitchyZombie/resonance.git",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Resonance",
+    "description": "Open the Resonance audio visualizer",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

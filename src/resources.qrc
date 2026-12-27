@@ -1,6 +1,12 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
+        <file alias="ChristmasFarm.js">ChristmasFarm.js</file>
+        <file alias="ChristmasMorning.js">ChristmasMorning.js</file>
+        <file alias="SharkAttack.js">SharkAttack.js</file>
+        <file alias="great-white.png">../share/great-white.png</file>
+        <file alias="rex-footprint.jpg">../share/rex-footprint.jpg</file>
+        <file alias="aftershock-plume.png">../share/aftershock-plume.png</file>
         <file alias="resonance.svg">../share/resonance.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>

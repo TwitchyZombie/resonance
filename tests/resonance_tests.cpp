@@ -1,3 +1,4 @@
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -407,15 +408,183 @@ private slots:
 
         auto *picker = item(window->contentItem(), "modePicker");
         QVERIFY(picker);
+        auto *visual = item(window->contentItem(), "visual");
+        QVERIFY(visual);
+        QSignalSpy painted(visual, SIGNAL(painted()));
+        QVERIFY(painted.isValid());
         backend.setDemo(true);
         QTRY_VERIFY(backend.level() > 0.1);
-        for (int i = 0; i < 8; ++i) {
-            QTest::keyClick(window, Qt::Key_1 + i);
+        QCOMPARE(picker->property("count").toInt(), 15);
+        const QList<int> modeKeys{
+            Qt::Key_1, Qt::Key_2, Qt::Key_3, Qt::Key_N, Qt::Key_B, Qt::Key_R
+        };
+        for (int i = 0; i < modeKeys.size(); ++i) {
+            painted.clear();
+            QTest::keyClick(window, static_cast<Qt::Key>(modeKeys[i]));
             QCOMPARE(picker->property("currentIndex").toInt(), i);
+            QTRY_VERIFY(!painted.isEmpty());
             QVERIFY(!window->grabWindow().isNull());
         }
+        QTRY_VERIFY(visual->property("footprintPhotoReady").toBool());
+        QTRY_VERIFY(visual->property("lastRainPulse").toDouble() > 0);
+        QTRY_VERIFY(visual->property("rainBeatRate").toDouble() > 0);
+        QTRY_VERIFY(visual->property("rainTravel").toDouble() > 0.1);
+        QTest::keyClick(window, Qt::Key_C);
+        QCOMPARE(picker->property("currentIndex").toInt(), 6);
+        QTRY_VERIFY(visual->property("stormFlashTime").toDouble() > 0);
+        auto *overlay = item(window->contentItem(), "weatherWindowOverlay");
+        QVERIFY(overlay);
+        QVERIFY(overlay->isVisible());
+        const QPoint checkboxCenter = overlay->mapToScene(
+            QPointF(overlay->width() / 2, overlay->height() / 2)).toPoint();
+        painted.clear();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, checkboxCenter);
+        QCOMPARE(window->property("weatherWindowOverlay").toBool(), true);
+        QTRY_VERIFY(!painted.isEmpty());
+        QTest::keyClick(window, Qt::Key_W);
+        QCOMPARE(picker->property("currentIndex").toInt(), 7);
+        QVERIFY(overlay->isVisible());
+        QVERIFY(overlay->property("checked").toBool());
+        QTRY_VERIFY(visual->property("lastRainPulse").toDouble() > 0);
+        QTest::keyClick(window, Qt::Key_L);
+        QCOMPARE(picker->property("currentIndex").toInt(), 8);
+        QVERIFY(overlay->property("checked").toBool());
+        QTRY_VERIFY(visual->property("lastRainPulse").toDouble() > 0);
+        auto *moonPulse = item(window->contentItem(), "moonPulse");
+        QVERIFY(moonPulse);
+        QVERIFY(moonPulse->isVisible());
+        const auto clickCenter = [window](QQuickItem *control) {
+            const QPoint center = control->mapToScene(
+                QPointF(control->width() / 2, control->height() / 2)).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
+        };
+        painted.clear();
+        clickCenter(moonPulse);
+        QVERIFY(window->property("moonPulse").toBool());
+        QTRY_VERIFY(!painted.isEmpty());
+        QTest::keyClick(window, Qt::Key_X);
+        QCOMPARE(picker->property("currentIndex").toInt(), 9);
+        QVERIFY(overlay->property("checked").toBool());
+        QTRY_VERIFY(visual->property("blastPlumeReady").toBool());
+        QTRY_VERIFY(visual->property("blastStart").toDouble() > 0);
+        QTRY_COMPARE(visual->property("blastExposure").toDouble(), 1.0);
+        QTRY_COMPARE(visual->property("blastExposure").toDouble(), 0.0);
+        QTRY_VERIFY(visual->property("rainTravel").toDouble() > 0.1);
+        QTRY_VERIFY(QDateTime::currentMSecsSinceEpoch() - visual->property("blastStart").toDouble() > 2450);
+        painted.clear();
+        QTRY_VERIFY(!painted.isEmpty());
+
+        // Advance past the dust to check the final view through the glass.
+        QVERIFY(visual->setProperty("blastStart", QDateTime::currentMSecsSinceEpoch() - 7100.0));
+        const QPointF paneStart = visual->mapToScene(QPointF(visual->width() * 0.10, visual->height() * 0.14));
+        const QPointF paneEnd = visual->mapToScene(QPointF(visual->width() * 0.45, visual->height() * 0.49));
+        const auto rainOnBlack = [window, paneStart, paneEnd] {
+            const QImage frame = window->grabWindow();
+            const double dpr = frame.devicePixelRatio();
+            const QRect pane((paneStart * dpr).toPoint(), (paneEnd * dpr).toPoint());
+            int black = 0;
+            int colored = 0;
+            for (int y = pane.top(); y <= pane.bottom(); y += 2) {
+                for (int x = pane.left(); x <= pane.right(); x += 2) {
+                    const QColor pixel = frame.pixelColor(x, y);
+                    if (pixel == QColor(Qt::black))
+                        ++black;
+                    else if (pixel.value() > 55 && pixel.saturation() > 65)
+                        ++colored;
+                }
+            }
+            return black > 100 && colored > 4 && black > colored * 10;
+        };
+        QTRY_VERIFY(rainOnBlack());
+        painted.clear();
+        QTest::keyClick(window, Qt::Key_H);
+        QCOMPARE(picker->property("currentIndex").toInt(), 10);
+        QVERIFY(overlay->property("checked").toBool());
+        QTRY_VERIFY(!painted.isEmpty());
+        QTRY_VERIFY(visual->property("harvestFlightTime").toDouble() > 0);
+        QTRY_VERIFY(visual->property("harvestStarBeatTime").toDouble() > 0);
+        painted.clear();
+        QTest::keyClick(window, Qt::Key_G);
+        QCOMPARE(picker->property("currentIndex").toInt(), 11);
+        QVERIFY(overlay->isVisible());
+        QVERIFY(overlay->property("checked").toBool());
+        QTRY_VERIFY(!painted.isEmpty());
+        QTRY_VERIFY(visual->property("frogCroakTime").toDouble() > 0);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(window->visibility() != QWindow::FullScreen);
+        clickCenter(overlay);
+        QCOMPARE(window->property("weatherWindowOverlay").toBool(), false);
+        painted.clear();
+        QTest::keyClick(window, Qt::Key_J);
+        QCOMPARE(picker->property("currentIndex").toInt(), 12);
+        QVERIFY(overlay->isVisible());
+        QTRY_VERIFY(!painted.isEmpty());
+        QTRY_VERIFY(visual->property("sceneBeatTime").toDouble() > 0);
+        const double firstChristmasBeat = visual->property("sceneBeatTime").toDouble();
+        QTRY_VERIFY(visual->property("sceneBeatTime").toDouble() > firstChristmasBeat);
+        painted.clear();
+        QVERIFY(visual->setProperty("nightSceneStart", QDateTime::currentMSecsSinceEpoch() - 7200.0));
+        QTRY_VERIFY(!painted.isEmpty());
+        QVERIFY(!window->grabWindow().isNull());
+        const auto elfHatVisible = [window, visual] {
+            const QImage frame = window->grabWindow();
+            const double unit = std::min(visual->width(), visual->height());
+            const QPointF hat = visual->mapToScene(QPointF(visual->width() * 0.17,
+                                       visual->height() - unit * (0.044 * 1.39 + 0.15)));
+            const QPoint center = (hat * frame.devicePixelRatio()).toPoint();
+            const int radius = qRound(unit * frame.devicePixelRatio() * 0.036);
+            for (int y = center.y() - radius; y <= center.y() + radius; ++y) {
+                for (int x = center.x() - radius; x <= center.x() + radius; ++x) {
+                    const QColor pixel = frame.pixelColor(x, y);
+                    if (pixel.red() > 135 && pixel.red() > pixel.green() * 2
+                        && pixel.red() > pixel.blue() * 1.6)
+                        return true;
+                }
+            }
+            return false;
+        };
+        QVERIFY(!elfHatVisible());
+        clickCenter(overlay);
+        QVERIFY(window->property("weatherWindowOverlay").toBool());
+        QVERIFY(visual->property("elfPeekStart").toDouble() > 0);
+        QVERIFY(visual->setProperty("elfPeekStart", QDateTime::currentMSecsSinceEpoch() - 1800.0));
+        QTRY_VERIFY(elfHatVisible());
+        clickCenter(overlay);
+        QTRY_VERIFY(!elfHatVisible());
+        painted.clear();
+        QTest::keyClick(window, Qt::Key_M);
+        QCOMPARE(picker->property("currentIndex").toInt(), 13);
+        QVERIFY(overlay->isVisible());
+        QTRY_VERIFY(!painted.isEmpty());
+        QTRY_VERIFY(visual->property("sceneBeatTime").toDouble() > 0);
+        const auto morningSashVisible = [window, visual] {
+            const QImage image = window->grabWindow();
+            const QPointF sash = visual->mapToScene(QPointF(visual->width() / 2,
+                                                            visual->height() * 0.4));
+            return image.pixelColor((sash * image.devicePixelRatio()).toPoint()) == QColor("#52636a");
+        };
+        QVERIFY(!morningSashVisible());
+        clickCenter(overlay);
+        QVERIFY(window->property("weatherWindowOverlay").toBool());
+        QTRY_VERIFY(morningSashVisible());
+        clickCenter(overlay);
+        QTRY_VERIFY(!morningSashVisible());
+        painted.clear();
+        QTest::keyClick(window, Qt::Key_S);
+        QCOMPARE(picker->property("currentIndex").toInt(), 14);
+        QTRY_VERIFY(visual->property("sharkImageReady").toBool());
+        QTRY_VERIFY(visual->property("sceneBeatTime").toDouble() > 0);
+        QTRY_VERIFY(!painted.isEmpty());
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(picker->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(picker->property("currentIndex").toInt(), 14);
+        QTest::keyClick(window, Qt::Key_1);
+        QTest::keyClick(window, Qt::Key_N);
+        QCOMPARE(picker->property("currentIndex").toInt(), 3);
+        QTRY_VERIFY_WITH_TIMEOUT(visual->property("sprintProgress").toDouble() < 0.8, 2000);
         for (int palette : {1, 2, 0}) {
             QTest::keyClick(window, Qt::Key_P);
             QCOMPARE(window->property("paletteIndex").toInt(), palette);
